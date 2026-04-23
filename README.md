@@ -17,7 +17,6 @@ The competition uses a standard **Clearpath Jackal** robot equipped with a 2D Li
 - `barn_slam/`: ROS 2 package for Simultaneous Localization and Mapping.
 - `barn_localization/`: ROS 2 package focused on robot localization within the environment.
 - `barn_control/`: ROS 2 package for robot control and navigation strategies.
-- `mpc/`: Directory containing MATLAB scripts, models, and files related to Model Predictive Control.
 
 ## Getting Started
 
