@@ -97,7 +97,15 @@ if __name__ == "__main__":
     ## (Customize this block to add your own navigation stack)
     ##########################################################################################
     
-    launch_file = join(base_path, '..', 'jackal_helper/launch/move_base_DWA.launch')
+    rospy.set_param('/mpc_controller/goal_x',    float(GOAL_POSITION[0]))
+    rospy.set_param('/mpc_controller/goal_y',    float(GOAL_POSITION[1]))
+    rospy.set_param('/mpc_controller/world_idx', int(args.world_idx))
+    rospy.set_param('/mpc_controller/init_x',   float(INIT_POSITION[0]))
+    rospy.set_param('/mpc_controller/init_y',   float(INIT_POSITION[1]))
+    rospy.set_param('/mpc_controller/init_th',  float(INIT_POSITION[2]))
+
+
+    launch_file = join(base_path, '..', 'nav_pkgs/BARN/path_planner/launch/move_base_barn.launch')
     nav_stack_process = subprocess.Popen([
         'roslaunch',
         launch_file,

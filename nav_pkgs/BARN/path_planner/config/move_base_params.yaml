@@ -1,0 +1,18 @@
+shutdown_costmaps: false
+controller_frequency: 12.0
+planner_frequency: 2.0
+planner_patience: 3.0
+controller_patience: 4.0
+conservative_reset_dist: 1.0
+oscillation_timeout: 5.0
+oscillation_distance: 0.2
+recovery_behavior_enabled: true
+clearing_rotation_allowed: true
+
+base_global_planner: "path_planner/DStarGlobalPlanner"
+base_local_planner: "teb_local_planner/TebLocalPlannerROS"
+
+DStarGlobalPlanner:
+  allow_unknown: true
+  lethal_cost_threshold: 253.0
+  unknown_traversal_cost: 2.0

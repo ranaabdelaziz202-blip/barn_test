@@ -1,0 +1,26 @@
+# Jackal footprint (convex, CCW): 0.508m x 0.430m
+footprint: [[-0.254, -0.215], [0.254, -0.215], [0.254, 0.215], [-0.254, 0.215]]
+footprint_padding: 0.02
+
+transform_tolerance: 0.3
+
+obstacle_layer:
+  enabled: true
+  track_unknown_space: true
+  combination_method: 1
+  observation_sources: scan
+  scan:
+    data_type: LaserScan
+    topic: /front/scan
+    sensor_frame: base_link
+    expected_update_rate: 0.0
+    marking: true
+    clearing: true
+    obstacle_range: 3.5
+    raytrace_range: 4.0
+    inf_is_valid: true
+
+inflation_layer:
+  enabled: true
+  inflation_radius: 0.165
+  cost_scaling_factor: 5.0

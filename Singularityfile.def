@@ -8,24 +8,71 @@ From: ros:melodic
     . /jackal_ws/src/the-barn-challenge
 
 %post -c /bin/bash
-    apt -y update; apt-get -y install python3-venv
+    # Prevent apt from hanging on interactive prompts (like timezones)
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt -y update
+    apt-get -y install \
+        python3-venv \
+        libprotobuf-dev \
+        protobuf-compiler \
+        locales \
+        coinor-libipopt-dev \
+        ros-melodic-desktop-full \
+        ros-melodic-navigation \
+        ros-melodic-move-base \
+        ros-melodic-costmap-2d \
+        ros-melodic-base-local-planner \
+        ros-melodic-control-toolbox \
+        ros-melodic-jackal-simulator \
+        ros-melodic-jackal-desktop \
+        ros-melodic-jackal-navigation \
+        ros-melodic-gazebo-ros \
+        ros-melodic-gazebo-plugins \
+        ros-melodic-robot-state-publisher \
+        ros-melodic-joint-state-publisher \
+        ros-melodic-teleop-twist-keyboard \
+        ros-melodic-map-server \
+        ros-melodic-amcl \
+        ros-melodic-sick-tim \
+        ros-melodic-tf2 \
+        ros-melodic-tf2-ros \
+        ros-melodic-teb-local-planner
+
+    # Fix the Gazebo "locale::facet::_S_create_c_locale" crash
+    locale-gen C.UTF-8
+    update-locale LANG=C.UTF-8 LC_ALL=C.UTF-8
+
+    # Setup Python Virtual Environment
     python3 -m venv /venv
     export PATH="/venv/bin:$PATH"
     pip3 install --upgrade pip
-    pip3 install defusedxml rospkg netifaces numpy
     
+    # Pin CasADi to 3.5.5 to avoid the CMake 3.15 compilation error
+    pip3 install defusedxml rospkg netifaces numpy casadi==3.5.5
+
+    # Clone workspace packages
     cd /jackal_ws/src
     git clone https://github.com/jackal/jackal.git --branch melodic-devel
     git clone https://github.com/jackal/jackal_simulator.git --branch melodic-devel
     git clone https://github.com/jackal/jackal_desktop.git --branch melodic-devel
     git clone https://github.com/utexas-bwi/eband_local_planner.git
 
+    # Build workspace
     source /opt/ros/melodic/setup.bash
-    cd ..
-    rosdep init; rosdep update
-    rosdep install -y --from-paths . --ignore-src --rosdistro=melodic
-    source devel/setup.bash
+    cd /jackal_ws
+    rosdep init || true
+    rosdep update
+    rosdep install -y --from-paths src --ignore-src --rosdistro=melodic
     catkin_make
 
 %environment
+    # Set paths and variables to be active when the container is entered
     export PATH="/venv/bin:$PATH"
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export LIBGL_ALWAYS_SOFTWARE=1
+    
+    # Auto-source both ROS and your custom workspace
+    source /opt/ros/melodic/setup.bash
+    source /jackal_ws/devel/setup.bash
