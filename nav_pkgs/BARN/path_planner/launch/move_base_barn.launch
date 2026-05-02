@@ -1,0 +1,25 @@
+<launch>
+  <node pkg="tf2_ros" type="static_transform_publisher" name="map_to_odom" args="0 0 0 0 0 0 map odom" />
+
+  <!-- <node pkg="path_planner" type="map_revealer_node.py" name="map_revealer" output="screen"/> -->
+  <!-- <node pkg="path_planner" type="ideal_odometry_node.py" name="ideal_odometry" output="screen"/> -->
+
+  <node pkg="move_base" type="move_base" name="move_base" output="screen" respawn="false" clear_params="true">
+    <!-- Load common costmap params into both costmap namespaces so layer configs reach the right place -->
+    <rosparam command="load" file="$(find path_planner)/config/costmap_common_params.yaml" ns="local_costmap"/>
+    <rosparam command="load" file="$(find path_planner)/config/costmap_common_params.yaml" ns="global_costmap"/>
+    <rosparam command="load" file="$(find path_planner)/config/global_costmap_params.yaml"/>
+    <rosparam command="load" file="$(find path_planner)/config/local_costmap_params.yaml"/>
+    <rosparam command="load" file="$(find path_planner)/config/teb_local_planner_params.yaml"/>
+    <rosparam command="load" file="$(find path_planner)/config/move_base_params.yaml"/>
+
+    <remap from="odom" to="odometry/filtered" />
+    <remap from="cmd_vel" to="teb_cmd_vel" />
+  </node>
+
+  <node name="mpc_controller"
+        pkg="mpc_controller"
+        type="mpc_node.py"
+        output="screen"
+        required="true" />
+</launch>

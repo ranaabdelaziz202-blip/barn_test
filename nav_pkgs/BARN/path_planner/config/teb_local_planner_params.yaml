@@ -1,0 +1,87 @@
+TebLocalPlannerROS:
+  odom_topic: odometry/filtered
+  map_frame: map
+
+  # --- Trajectory ---
+  teb_autosize: true
+  dt_ref: 0.3
+  dt_hysteresis: 0.1
+  min_samples: 3
+  max_samples: 500
+  global_plan_overwrite_orientation: true
+  allow_init_with_backwards_motion: false
+  max_global_plan_lookahead_dist: 1.5
+  global_plan_viapoint_sep: 0.5
+  global_plan_prune_distance: 0.5
+  exact_arc_length: false
+  feasibility_check_no_poses: 4
+  publish_feedback: false
+
+  # --- Robot (Jackal: ~0.508m x 0.430m, differential drive) ---
+  max_vel_x: 0.3
+  max_vel_x_backwards: 0.1
+  max_vel_theta: 1.5
+  acc_lim_x: 1.0
+  acc_lim_theta: 1.5
+  min_turning_radius: 0.0          # diff drive = 0
+  wheelbase: 0.0
+  cmd_angle_instead_rotvel: false
+
+  # Jackal footprint (half-lengths: 0.254 x 0.215 m)
+  footprint_model:
+    type: polygon
+    vertices: [[-0.254, -0.215], [-0.254, 0.215], [0.254, 0.215], [0.254, -0.215]]
+
+  # --- Goal tolerance ---
+  xy_goal_tolerance: 0.20
+  yaw_goal_tolerance: 0.20
+  free_goal_vel: false
+  complete_global_plan: true
+
+  # --- Obstacles ---
+  min_obstacle_dist: 0.10          # tight BARN corridors (~0.7m wide)
+  inflation_dist: 0.30
+  include_costmap_obstacles: true
+  costmap_obstacles_behind_robot_dist: 0.2
+  obstacle_poses_affected: 15
+  include_dynamic_obstacles: false
+
+  # --- Optimization ---
+  no_inner_iterations: 3
+  no_outer_iterations: 3
+  optimization_activate: true
+  optimization_verbose: false
+  penalty_epsilon: 0.05
+  obstacle_cost_exponent: 4.0
+
+  weight_max_vel_x: 2.0
+  weight_max_vel_theta: 1.0
+  weight_acc_lim_x: 1.0
+  weight_acc_lim_theta: 1.0
+  weight_kinematics_nh: 1000.0     # strong non-holonomic enforcement
+  weight_kinematics_forward_drive: 1000.0  # strongly prefer forward motion
+  weight_kinematics_turning_radius: 1.0
+  weight_optimaltime: 0.5
+  weight_shortest_path: 0.0
+  weight_obstacle: 500.0
+  weight_inflation: 0.1
+  weight_dynamic_obstacle: 10.0
+  weight_viapoint: 1.0
+  weight_adapt_factor: 2.0
+
+  # --- Homotopy class planning ---
+  enable_homotopy_class_planning: true
+  enable_multithreading: true
+  max_number_classes: 2
+  selection_cost_hysteresis: 1.0
+  selection_prefer_initial_plan: 0.95
+  selection_obst_cost_scale: 1.0
+  selection_viapoint_cost_scale: 1.0
+  selection_alternative_time_cost: false
+  roadmap_graph_no_samples: 15
+  roadmap_graph_area_width: 5.0
+  h_signature_prescaler: 0.5
+  h_signature_threshold: 0.1
+  obstacle_heading_threshold: 0.45
+  viapoints_all_candidates: true
+  switching_blocking_period: 0.0

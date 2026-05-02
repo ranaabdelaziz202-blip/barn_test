@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<launch>
+  <node name="mpc_controller"
+        pkg="mpc_controller"
+        type="mpc_node.py"
+        output="screen"
+        required="true" />
+</launch>
