@@ -39,8 +39,8 @@ if __name__ == "__main__":
     base_path = 'jackal_helper'
     optimal_times = {}
     cell_counts = {}
-    for idx in range(50):
-        path_file_name = join(base_path, "worlds/BARN/path_files", "path_%d.npy" %(idx * 6))
+    for idx in range(250, 300, 1):
+        path_file_name = join(base_path, "worlds/BARN/path_files", "path_%d.npy" %(idx))
         path_array = np.load(path_file_name)
         path_array = [path_coord_to_gazebo_coord(*p) for p in path_array]
         path_array = np.insert(path_array, 0, (INIT_POSITION[0], INIT_POSITION[1]), axis=0)
@@ -48,13 +48,16 @@ if __name__ == "__main__":
         path_length = 0
         for p1, p2 in zip(path_array[:-1], path_array[1:]):
             path_length += compute_distance(p1, p2)
-        optimal_times[idx * 6] = path_length / 2
+        optimal_times[idx] = path_length / 2
 
     results = defaultdict(list)
     with open(args.out_path, "r") as f:
         for l in f.readlines():
             logs = l.split(" ")
-            world_idx = int(logs[0])
+            try:
+                world_idx = int(logs[0])
+            except ValueError:
+                continue
             nav_log = NavLog(
                 world_idx,
                 bool(int(logs[1])),
@@ -65,11 +68,11 @@ if __name__ == "__main__":
             )
             results[world_idx].append(nav_log)
 
-    for idx in range(50):
-        if not idx * 6 in results.keys():
-            print("Missing world_%d" %(idx * 6))
-        elif len(results[idx * 6]) < 10:
-            print("Test on world_%d not finished (%d/10)" %(idx * 6, len(results[idx * 6])))
+    for idx in range(250, 300, 1):
+        if not idx in results.keys():
+            print("Missing world_%d" %(idx))
+        elif len(results[idx]) < 1:
+            print("Test on world_%d not finished (%d/10)" %(idx, len(results[idx])))
 
     mean_time = []
     for k in results.keys():

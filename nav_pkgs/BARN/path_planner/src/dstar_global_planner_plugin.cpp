@@ -245,7 +245,7 @@ double DStarGlobalPlanner::obstacleTraversalCost(unsigned int from_idx, unsigned
   {
     return dist * unknown_traversal_cost_;
   }
-  return dist * (1.0 + static_cast<double>(to_cost) / 252.0);
+  return dist * (1.0 + 10.0 * static_cast<double>(to_cost) / 252.0);
 }
 
 DStarGlobalPlanner::Key DStarGlobalPlanner::calculateKey(unsigned int idx) const

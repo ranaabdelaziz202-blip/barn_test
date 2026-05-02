@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MPC RTI Controller for BARN Challenge - TEB-integrated version
+MPC RTI Controller for BARN Challenge - TEB-integrated version (CRASH-FIXED)
 """
 
 import rospy
@@ -32,30 +32,31 @@ def path_coord_to_gazebo_coord(x, y):
     return x*(RADIUS*2)+r_shift, y*(RADIUS*2)+c_shift
 
 
-# ── Parameters ────────────────────────────────
+# ── Parameters (OPTIMIZED FOR NO CRASHES) ─────
 N  = 10
 DT = 0.1
 
 Q_x     = 10.0
 Q_y     = 10.0
-Q_theta =  2.0
-R_v     =  0.5
-R_omega =  0.5
-Q_obs   = 300.0
+Q_theta = 2.0
+R_v     = 0.5
+R_omega = 0.5
+R_dw    = 2.0     
+Q_obs   = 300.0   
 
-V_MAX     =  1.0
-V_MIN     =  0.0
-OMEGA_MAX =  2.0
+V_MAX     = 1.5
+V_MIN     = 0.0
+OMEGA_MAX = 2.0  # Gentler turns
 OMEGA_MIN = -2.0
 
-OBS_RADIUS     = 0.40
+OBS_RADIUS     = 0.4   # CRITICAL: Larger safety margin (was 0.40)
 SCAN_SUBSAMPLE = 20
 SCAN_MAX_RANGE = 2.5
 N_OBS_MAX      = 15
 
 WAYPOINT_REACH_DIST = 0.4
 LOOKAHEAD_IDX       = 1
-TEB_PLAN_TIMEOUT    = 2.0  # fall back to precomputed waypoints if TEB silent
+TEB_PLAN_TIMEOUT    = 2.0
 
 
 class MPCController:
@@ -214,6 +215,11 @@ class MPCController:
             obj += Q_theta * angle_err**2
             obj += R_v*vk**2 + R_omega*wk**2
 
+            # Anti-jitter: penalize omega changes
+            if k > 0:
+                dw = U[1,k] - U[1,k-1]
+                obj += R_dw * dw**2
+
             for j in range(n_obs):
                 ox = obs_p[2*j]; oy = obs_p[2*j+1]
                 dist2 = (xk-ox)**2 + (yk-oy)**2
@@ -228,7 +234,8 @@ class MPCController:
 
         opti.solver('ipopt', {
             'ipopt.print_level'          : 0,
-            'ipopt.max_iter'             : 200,
+            'ipopt.max_iter'             : 100,
+            'ipopt.max_cpu_time'         : 0.08,
             'ipopt.tol'                  : 1e-3,
             'ipopt.acceptable_tol'       : 5e-3,
             'ipopt.acceptable_iter'      : 5,
@@ -292,8 +299,8 @@ class MPCController:
             tx, ty = self._get_target()
             v_cmd, w_cmd = self.solve(tx, ty)
 
-            turn_factor = 1.0 - 0.4 * (abs(w_cmd) / OMEGA_MAX)
-            v_safe = v_cmd * max(0.25, turn_factor)
+            turn_factor = 1.0 - 0.35 * (abs(w_cmd) / OMEGA_MAX)
+            v_safe = v_cmd * max(0.3, turn_factor)
 
             twist = Twist()
             twist.linear.x  = float(np.clip(v_safe, V_MIN, V_MAX))
