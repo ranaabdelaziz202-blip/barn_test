@@ -39,7 +39,7 @@ TebLocalPlannerROS:
   complete_global_plan: true
 
   # --- Obstacles ---
-  min_obstacle_dist: 0.10          # tight BARN corridors (~0.7m wide)
+  min_obstacle_dist: 0.25          # tight BARN corridors (~0.7m wide)
   inflation_dist: 0.30
   include_costmap_obstacles: true
   costmap_obstacles_behind_robot_dist: 0.2

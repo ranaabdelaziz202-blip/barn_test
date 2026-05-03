@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MPC RTI Controller for BARN Challenge - TEB-integrated version (CRASH-FIXED)
+MPC Controller for BARN Challenge - stable TEB-integrated version
 """
 
 import rospy
@@ -32,45 +32,43 @@ def path_coord_to_gazebo_coord(x, y):
     return x*(RADIUS*2)+r_shift, y*(RADIUS*2)+c_shift
 
 
-# ── Parameters (OPTIMIZED FOR NO CRASHES) ─────
 N  = 10
 DT = 0.1
 
 Q_x     = 10.0
 Q_y     = 10.0
-Q_theta = 2.0
-R_v     = 0.5
-R_omega = 0.5
-R_dw    = 2.0     
-Q_obs   = 300.0   
+Q_theta =  2.0
+R_v     =  0.5
+R_omega =  0.5
+R_dw    =  2.0
+Q_obs   = 500.0
 
-V_MAX     = 1.5
+V_MAX     = 1.3
 V_MIN     = 0.0
-OMEGA_MAX = 2.0  # Gentler turns
+OMEGA_MAX = 2.0
 OMEGA_MIN = -2.0
 
-OBS_RADIUS     = 0.4   # CRITICAL: Larger safety margin (was 0.40)
+OBS_RADIUS     = 0.45
 SCAN_SUBSAMPLE = 20
 SCAN_MAX_RANGE = 2.5
 N_OBS_MAX      = 15
 
 WAYPOINT_REACH_DIST = 0.4
-LOOKAHEAD_IDX       = 1
-TEB_PLAN_TIMEOUT    = 2.0
+LOOKAHEAD_IDX       = 2
+TEB_PLAN_TIMEOUT    = 5.0
 
 
 class MPCController:
     def __init__(self):
         rospy.init_node('mpc_controller', anonymous=False)
 
-        self.x     = 0.0
-        self.y     = 0.0
-        self.theta = 0.0
+        self.x      = 0.0
+        self.y      = 0.0
+        self.theta  = 0.0
         self.obstacles  = []
         self.min_dist   = 999.0
         self.u_prev     = np.zeros((N, 2))
 
-        # TEB local plan state
         self.teb_waypoints = []
         self.teb_wp_idx    = 0
         self.teb_plan_time = None
@@ -122,23 +120,6 @@ class MPCController:
         world_pts.append(goal_world)
         return [(wx - self.init_x, wy - self.init_y) for wx, wy in world_pts]
 
-    def teb_plan_callback(self, msg):
-        if not msg.poses:
-            return
-        pts = [(p.pose.position.x, p.pose.position.y) for p in msg.poses]
-
-        # Snap to the closest point on the new plan to avoid backward jumps
-        closest = min(range(len(pts)),
-                      key=lambda i: math.hypot(self.x - pts[i][0],
-                                               self.y - pts[i][1]))
-        self.teb_waypoints = pts
-        self.teb_wp_idx    = closest
-        self.teb_plan_time = rospy.Time.now()
-
-    def _teb_fresh(self):
-        return (self.teb_plan_time is not None and
-                (rospy.Time.now() - self.teb_plan_time).to_sec() < TEB_PLAN_TIMEOUT)
-
     def _get_target(self):
         if self._teb_fresh() and self.teb_waypoints:
             return self._advance_and_get(self.teb_waypoints, 'teb_wp_idx')
@@ -155,6 +136,30 @@ class MPCController:
         setattr(self, idx_attr, idx)
         return wps[min(idx + LOOKAHEAD_IDX, len(wps) - 1)]
 
+    def teb_plan_callback(self, msg):
+        if not msg.poses:
+            return
+        pts = [(p.pose.position.x, p.pose.position.y) for p in msg.poses]
+        cos_t = math.cos(self.theta)
+        sin_t = math.sin(self.theta)
+        best_idx = 0
+        best_dist = float('inf')
+        for i, (px, py) in enumerate(pts):
+            dx = px - self.x
+            dy = py - self.y
+            dist = math.hypot(dx, dy)
+            forward = dx * cos_t + dy * sin_t
+            if forward >= -0.3 and dist < best_dist:
+                best_dist = dist
+                best_idx = i
+        self.teb_waypoints = pts
+        self.teb_wp_idx    = best_idx
+        self.teb_plan_time = rospy.Time.now()
+
+    def _teb_fresh(self):
+        return (self.teb_plan_time is not None and
+                (rospy.Time.now() - self.teb_plan_time).to_sec() < TEB_PLAN_TIMEOUT)
+
     def odom_callback(self, msg):
         self.x = msg.pose.pose.position.x
         self.y = msg.pose.pose.position.y
@@ -168,7 +173,6 @@ class MPCController:
         angles = np.linspace(msg.angle_min, msg.angle_max, n)
         cos_t  = math.cos(self.theta)
         sin_t  = math.sin(self.theta)
-
         for i in range(0, n, SCAN_SUBSAMPLE):
             r = ranges[i]
             if not math.isfinite(r):
@@ -178,7 +182,6 @@ class MPCController:
                 oy_r = r * math.sin(angles[i])
                 obs.append((self.x + cos_t*ox_r - sin_t*oy_r,
                             self.y + sin_t*ox_r + cos_t*oy_r))
-
         self.obstacles = obs
         finite = ranges[np.isfinite(ranges)]
         self.min_dist = float(np.min(finite)) if len(finite) > 0 else 999.0
@@ -215,7 +218,6 @@ class MPCController:
             obj += Q_theta * angle_err**2
             obj += R_v*vk**2 + R_omega*wk**2
 
-            # Anti-jitter: penalize omega changes
             if k > 0:
                 dw = U[1,k] - U[1,k-1]
                 obj += R_dw * dw**2
@@ -299,21 +301,20 @@ class MPCController:
             tx, ty = self._get_target()
             v_cmd, w_cmd = self.solve(tx, ty)
 
-            turn_factor = 1.0 - 0.35 * (abs(w_cmd) / OMEGA_MAX)
-            v_safe = v_cmd * max(0.3, turn_factor)
+            turn_factor = 1.0 - 0.25 * (abs(w_cmd) / OMEGA_MAX)
+            v_safe = v_cmd * max(0.5, turn_factor)
 
             twist = Twist()
             twist.linear.x  = float(np.clip(v_safe, V_MIN, V_MAX))
             twist.angular.z = float(np.clip(w_cmd,  OMEGA_MIN, OMEGA_MAX))
             self.cmd_pub.publish(twist)
 
+            src = "TEB" if self._teb_fresh() else "pre"
             rospy.loginfo_throttle(1.0,
-                "pos=(%.2f,%.2f) src=%s wp=%d tgt=(%.2f,%.2f) "
+                "pos=(%.2f,%.2f) src=%s tgt=(%.2f,%.2f) "
                 "dist=%.2f v=%.2f w=%.2f md=%.2f"
-                % (self.x, self.y,
-                   "TEB" if self._teb_fresh() else "pre",
-                   self.teb_wp_idx if self._teb_fresh() else self.wp_idx,
-                   tx, ty, dist_to_goal, v_cmd, w_cmd, self.min_dist))
+                % (self.x, self.y, src, tx, ty,
+                   dist_to_goal, v_cmd, w_cmd, self.min_dist))
 
             self.rate.sleep()
 
